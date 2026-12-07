@@ -1,0 +1,32 @@
+{
+  "name": "mtg-budget-planner",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev:web": "vite",
+    "build": "tsc -b && vite build",
+    "db:migrate:local": "wrangler d1 migrations apply mtg --local",
+    "db:migrate:remote": "wrangler d1 migrations apply mtg --remote",
+    "dev": "npm run build && wrangler dev",
+    "deploy": "npm run build && wrangler deploy",
+    "test": "vitest run",
+    "test:live": "vitest run --config vitest.live.config.ts",
+    "typecheck": "tsc -b"
+  },
+  "dependencies": {
+    "hono": "^4.13.23",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261203.1",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.0.0",
+    "typescript": "^6.0.0",
+    "vite": "^8.0.0",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.0.0"
+  }
+}

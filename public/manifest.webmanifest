@@ -1,0 +1,10 @@
+{
+  "name": "MTG Budget Planner",
+  "short_name": "MTG Planner",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#15131d",
+  "theme_color": "#1f1b2e",
+  "lang": "it",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

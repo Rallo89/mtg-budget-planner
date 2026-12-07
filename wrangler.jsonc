@@ -1,0 +1,27 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mtg-budget-planner",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "mtg",
+      // Placeholder: sostituito con l'ID reale al primo deploy (wrangler d1 create mtg).
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "triggers": {
+    // Aggiornamento prezzi giornaliero (UTC).
+    "crons": ["17 4 * * *"]
+  },
+  "vars": {
+    "SCRYFALL_USER_AGENT": "mtg-budget-planner/0.1"
+  }
+}
