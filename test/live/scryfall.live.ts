@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { ScryfallClient, toCardRow, toPriceRow } from "../../src/worker/scryfall";
+import { ScryfallClient, toCardRow, toPriceRow } from "../../src/shared/scryfall";
 import { isPreferredCopy } from "../../src/shared/editions";
 
 it("Scryfall reale: autocomplete, stampe, collection", async () => {

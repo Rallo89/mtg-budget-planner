@@ -1,7 +1,9 @@
 // Client Scryfall: rispetta le linee guida (User-Agent, Accept, max ~10 richieste/s).
+// Usato dal browser (Scryfall consente CORS) e dagli script Node.
+// Nel browser lo User-Agent non si imposta: lo fornisce il browser stesso.
 // https://scryfall.com/docs/api
 
-import { parsePrice } from "../shared/money";
+import { parsePrice } from "./money";
 
 const BASE = "https://api.scryfall.com";
 const MIN_INTERVAL_MS = 100;
@@ -38,7 +40,7 @@ export class ScryfallClient {
   private last = 0;
 
   constructor(
-    private readonly userAgent: string,
+    private readonly userAgent?: string,
     private readonly fetchImpl: typeof fetch = (input, init) => fetch(input, init),
   ) {}
 
@@ -49,7 +51,7 @@ export class ScryfallClient {
     const res = await this.fetchImpl(url, {
       ...init,
       headers: {
-        "User-Agent": this.userAgent,
+        ...(this.userAgent ? { "User-Agent": this.userAgent } : {}),
         Accept: "application/json",
         ...(init?.body ? { "Content-Type": "application/json" } : {}),
       },
@@ -107,6 +109,9 @@ export class ScryfallClient {
     return { found, notFound };
   }
 }
+
+export type CardRow = ReturnType<typeof toCardRow>;
+export type PriceRow = ReturnType<typeof toPriceRow>;
 
 /** Riga per la tabella `cards`. */
 export function toCardRow(c: ScryfallCard, now: string) {

@@ -33,6 +33,12 @@ CREATE TABLE card_prices (
   PRIMARY KEY (scryfall_id, day)
 );
 
+-- Prezzo più recente di ogni stampa.
+CREATE VIEW latest_prices AS
+  SELECT p.* FROM card_prices p
+  JOIN (SELECT scryfall_id, MAX(day) AS day FROM card_prices GROUP BY scryfall_id) m
+    ON m.scryfall_id = p.scryfall_id AND m.day = p.day;
+
 -- Collezione: una riga per combinazione stampa/finitura/condizione/lingua/stato.
 CREATE TABLE collection_items (
   id             INTEGER PRIMARY KEY,
@@ -42,11 +48,15 @@ CREATE TABLE collection_items (
   language       TEXT NOT NULL DEFAULT 'en',
   status         TEXT NOT NULL DEFAULT 'available' CHECK (status IN ('available','reserved','lent_out')),
   quantity       INTEGER NOT NULL CHECK (quantity > 0),
-  purchase_price INTEGER,                  -- prezzo unitario pagato
+  signed         INTEGER NOT NULL DEFAULT 0,
+  altered        INTEGER NOT NULL DEFAULT 0,
+  misprint       INTEGER NOT NULL DEFAULT 0,
+  purchase_price INTEGER,                  -- prezzo unitario pagato (media ponderata)
   acquired_at    TEXT,
   note           TEXT
 );
-CREATE INDEX idx_collection_card ON collection_items(scryfall_id);
+CREATE UNIQUE INDEX idx_collection_key ON collection_items
+  (scryfall_id, finish, condition, language, signed, altered, misprint, status);
 
 -- Ogni variazione di quantità in collezione: storico ed export delta verso Manabox.
 CREATE TABLE collection_events (
@@ -57,6 +67,9 @@ CREATE TABLE collection_events (
   finish        TEXT NOT NULL,
   condition     TEXT NOT NULL,
   language      TEXT NOT NULL,
+  signed        INTEGER NOT NULL DEFAULT 0,
+  altered       INTEGER NOT NULL DEFAULT 0,
+  misprint      INTEGER NOT NULL DEFAULT 0,
   delta         INTEGER NOT NULL,          -- +n / -n
   ref_type      TEXT,
   ref_id        INTEGER,
@@ -67,7 +80,24 @@ CREATE INDEX idx_events_unexported ON collection_events(export_id);
 CREATE TABLE manabox_exports (
   id    INTEGER PRIMARY KEY,
   ts    TEXT NOT NULL,
-  kind  TEXT NOT NULL CHECK (kind IN ('full','delta'))
+  kind  TEXT NOT NULL CHECK (kind IN ('full','delta','in_manabox'))  -- in_manabox: righe arrivate da Manabox, da non riesportare
+);
+
+-- Import da Manabox, caricati a blocchi dal browser.
+CREATE TABLE imports (
+  id         INTEGER PRIMARY KEY,
+  ts         TEXT NOT NULL,
+  kind       TEXT NOT NULL CHECK (kind IN ('baseline','batch','incoming')),
+  filename   TEXT,
+  export_id  INTEGER REFERENCES manabox_exports(id)  -- marca 'in_manabox' per baseline e batch
+);
+
+-- Blocchi già applicati: un nuovo tentativo dello stesso blocco non duplica le carte.
+CREATE TABLE import_chunks (
+  import_id    INTEGER NOT NULL REFERENCES imports(id),
+  chunk_index  INTEGER NOT NULL,
+  rows         INTEGER NOT NULL,
+  PRIMARY KEY (import_id, chunk_index)
 );
 
 -- Mazzi.
@@ -115,6 +145,7 @@ CREATE TABLE orders (
   shipping_cost  INTEGER NOT NULL DEFAULT 0,
   tracking_code  TEXT,
   envelope       TEXT NOT NULL CHECK (envelope IN ('short','long','opportunity')),
+  import_id      INTEGER REFERENCES imports(id),  -- ordini creati dall'import "in arrivo"
   notes          TEXT
 );
 

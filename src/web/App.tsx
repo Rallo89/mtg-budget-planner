@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Collection } from "./Collection";
 
 const SECTIONS = [
   { id: "collection", label: "Collezione" },
@@ -30,7 +31,7 @@ export function App() {
         <span className="status">{health}</span>
       </header>
       <main className="content">
-        <p className="placeholder">Sezione in costruzione.</p>
+        {section === "collection" ? <Collection /> : <p className="placeholder">Sezione in costruzione.</p>}
       </main>
       <nav className="tabbar">
         {SECTIONS.map((s) => (

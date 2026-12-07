@@ -1,0 +1,29 @@
+name: Aggiornamento prezzi
+
+on:
+  schedule:
+    - cron: "23 5 * * *" # ogni giorno, 05:23 UTC
+  workflow_dispatch:
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Salta finché Cloudflare non è configurato
+        if: env.CLOUDFLARE_API_TOKEN == ''
+        run: echo "Secret CLOUDFLARE_API_TOKEN non impostato, nulla da fare."
+      - uses: actions/checkout@v4
+        if: env.CLOUDFLARE_API_TOKEN != ''
+      - uses: actions/setup-node@v4
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        with:
+          node-version: 22
+          cache: npm
+      - if: env.CLOUDFLARE_API_TOKEN != ''
+        run: npm ci
+      - if: env.CLOUDFLARE_API_TOKEN != ''
+        run: npx tsx scripts/refresh-prices.ts --remote

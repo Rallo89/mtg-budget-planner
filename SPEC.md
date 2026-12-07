@@ -135,11 +135,14 @@ Usabile da PC e da telefono (PWA installabile). Costo di esercizio: **0 €**.
 - Integrazione diretta con l'API Cardmarket (chiusa) o scraping (contro i termini d'uso).
 
 ## Architettura (gratuita)
-- **Cloudflare Pages**: interfaccia PWA responsive.
-- **Cloudflare Workers**: API e logica (TypeScript).
+- **Cloudflare Worker** con static assets: interfaccia PWA responsive + API (TypeScript).
 - **Cloudflare D1**: database (SQLite).
-- **Cloudflare Cron Triggers**: aggiornamento prezzi giornaliero (a blocchi, per i
-  limiti di sottorichieste del piano gratuito).
+- Il piano gratuito dei Worker concede **10 ms di CPU e 50 sottorichieste** per
+  esecuzione (anche per i cron): il Worker si limita a leggere/scrivere su D1.
+- **Scryfall dal browser** (CORS consentito): import e ricerche interrogano Scryfall
+  dal client e mandano al Worker dati compatti, a blocchi da 75 carte.
+- **GitHub Actions** (gratuito): aggiornamento prezzi giornaliero
+  (`scripts/refresh-prices.ts`), scrive su D1 con wrangler.
 - **Cloudflare Access**: login solo per il proprietario (codice via e-mail).
 - Backup giornaliero del database.
 - Da verificare all'avvio: limiti correnti del piano gratuito (D1, Workers, Cron, Access).

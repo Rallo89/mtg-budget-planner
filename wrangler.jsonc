@@ -16,12 +16,7 @@
       "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "migrations"
     }
-  ],
-  "triggers": {
-    // Aggiornamento prezzi giornaliero (UTC).
-    "crons": ["17 4 * * *"]
-  },
-  "vars": {
-    "SCRYFALL_USER_AGENT": "mtg-budget-planner/0.1"
-  }
+  ]
+  // L'aggiornamento prezzi giornaliero gira su GitHub Actions (scripts/refresh-prices.ts):
+  // il piano gratuito dei Worker concede 10 ms di CPU per esecuzione, troppo poco.
 }
