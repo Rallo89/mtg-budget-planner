@@ -26,6 +26,10 @@ Usabile da PC e da telefono (PWA installabile). Costo di esercizio: **0 €**.
 | Legacy   | old frame (1993/1997) **oppure** full art, non foil |
 
 - Nessun proxy: tutte le carte dei mazzi vanno possedute (o prese in prestito).
+- **Le regole di edizione valgono solo per i nuovi acquisti** (decisione del 2026-12).
+  Le copie già possedute coprono sempre il mazzo, qualunque stampa o finitura (foil
+  comprese). Le sostituzioni estetiche finiscono in una lista separata, facoltativa e
+  a bassa priorità, mai nel piano acquisti.
 - **Eccezioni per carta**: una regola specifica su una singola carta prevale su quella
   di formato (es. "Polluted Delta: qualsiasi stampa").
 - Identità della carta = `oracle_id` di Scryfall (carta funzionale), non la stampa.
@@ -54,6 +58,13 @@ Usabile da PC e da telefono (PWA installabile). Costo di esercizio: **0 €**.
   (file aggiunte + file rimozioni). Include solo carte ricevute.
 - Da verificare prima dell'implementazione dell'export: il comportamento dell'import
   di Manabox (sostituisce o somma?) con una prova su 2–3 carte.
+
+### Prezzi di acquisto
+- I "Purchase price" importati da Manabox **non** sono i prezzi pagati (Manabox li
+  compila col prezzo di mercato): restano come riferimento, senza calcolo del guadagno
+  sulle carte già possedute e sugli ordini importati.
+- Da qui in avanti il prezzo reale nasce solo dagli acquisti registrati nell'app
+  (ordini o aggiunta manuale col prezzo pagato).
 
 ### Ordini in arrivo
 - Ordine: fonte/venditore, data, costo carte, spedizione, codice di tracciamento.
@@ -86,8 +97,9 @@ Usabile da PC e da telefono (PWA installabile). Costo di esercizio: **0 €**.
 ### Carte mancanti
 - Per mazzo: percentuale di completamento e costo per completarlo.
 - Carte condivise contate una sola volta tra i mazzi (le copie si spostano tra mazzi
-  di formati diversi). Le copie in stampa preferita coprono anche i mazzi con regola
-  "qualsiasi stampa", non il contrario.
+  di formati diversi).
+- Qualsiasi copia posseduta copre il fabbisogno; la regola di edizione decide solo
+  quale stampa suggerire per le copie mancanti.
 
 ### Rotazione Standard
 - Calendario dei set in Standard con data di uscita (fonte automatica, es.

@@ -51,7 +51,9 @@ export async function listCollection(
     .prepare(
       `SELECT ci.id, ci.scryfall_id AS scryfallId, c.name, c.set_code AS setCode, c.set_name AS setName,
          c.collector_number AS collectorNumber, ci.finish, ci.condition, ci.language, ci.status, ci.quantity,
-         ci.purchase_price AS purchasePrice, ${UNIT_PRICE} AS price, c.image_uri AS imageUri
+         CASE WHEN ci.paid_qty > 0 THEN ci.paid_total / ci.paid_qty END AS paidPrice,
+         ci.reference_price AS referencePrice, ci.signed, ci.altered, ci.misprint,
+         ${UNIT_PRICE} AS price, c.image_uri AS imageUri
        FROM collection_items ci
        JOIN cards c ON c.scryfall_id = ci.scryfall_id
        LEFT JOIN latest_prices lp ON lp.scryfall_id = ci.scryfall_id

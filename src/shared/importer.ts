@@ -28,7 +28,8 @@ export function toCopy(r: ManaboxRow): CopyInput {
     altered: r.altered,
     misprint: r.misprint,
     quantity: r.quantity,
-    purchasePrice: r.purchasePrice,
+    referencePrice: r.purchasePrice, // Manabox: prezzo di mercato all'inserimento, non pagato
+    paidPrice: null,
     acquiredAt: r.added,
   };
 }

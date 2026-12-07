@@ -51,7 +51,9 @@ CREATE TABLE collection_items (
   signed         INTEGER NOT NULL DEFAULT 0,
   altered        INTEGER NOT NULL DEFAULT 0,
   misprint       INTEGER NOT NULL DEFAULT 0,
-  purchase_price INTEGER,                  -- prezzo unitario pagato (media ponderata)
+  reference_price INTEGER,                 -- prezzo unitario di riferimento da Manabox (NON pagato)
+  paid_total     INTEGER NOT NULL DEFAULT 0, -- somma pagata per le copie con prezzo noto
+  paid_qty       INTEGER NOT NULL DEFAULT 0, -- copie con prezzo pagato noto (<= quantity)
   acquired_at    TEXT,
   note           TEXT
 );
@@ -158,6 +160,7 @@ CREATE TABLE order_items (
   language      TEXT NOT NULL DEFAULT 'en',
   quantity      INTEGER NOT NULL CHECK (quantity > 0),
   unit_price    INTEGER NOT NULL,
+  price_is_estimate INTEGER NOT NULL DEFAULT 0, -- 1 = prezzo di riferimento Manabox, non pagato
   received_qty  INTEGER NOT NULL DEFAULT 0
 );
 

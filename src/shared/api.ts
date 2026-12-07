@@ -14,7 +14,8 @@ export interface CopyInput {
   altered: boolean;
   misprint: boolean;
   quantity: number;
-  purchasePrice: number | null; // centesimi
+  referencePrice: number | null; // centesimi, prezzo di riferimento (Manabox), non pagato
+  paidPrice: number | null; // centesimi, prezzo unitario pagato davvero
   acquiredAt: string | null; // ISO
 }
 
@@ -46,7 +47,11 @@ export interface CollectionEntry {
   language: string;
   status: string;
   quantity: number;
-  purchasePrice: number | null;
+  paidPrice: number | null; // media dei prezzi pagati noti
+  referencePrice: number | null;
+  signed: number;
+  altered: number;
+  misprint: number;
   price: number | null; // prezzo unitario attuale per la finitura
   imageUri: string | null;
 }

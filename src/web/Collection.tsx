@@ -3,7 +3,10 @@ import type { CollectionEntry, CollectionSummary, ImportKind } from "../shared/a
 import { runImport, type ImportReport } from "../shared/importer";
 import { formatEur } from "../shared/money";
 import { ScryfallClient } from "../shared/scryfall";
+import { AddCard } from "./AddCard";
 import { apiGet, apiPost } from "./api";
+import { CardSheet } from "./CardSheet";
+import { ExportPanel } from "./ExportPanel";
 
 const KIND_LABEL: Record<ImportKind, string> = {
   baseline: "Collezione completa (solo la prima volta)",
@@ -11,14 +14,25 @@ const KIND_LABEL: Record<ImportKind, string> = {
   incoming: "Carte ordinate, in arrivo",
 };
 
-const FINISH_LABEL = { nonfoil: "", foil: "Foil", etched: "Etched" } as const;
+const FINISH_BADGE = { nonfoil: "", foil: "Foil", etched: "Etched" } as const;
+
+type Panel = "import" | "export" | null;
 
 export function Collection() {
   const [summary, setSummary] = useState<CollectionSummary | null>(null);
   const [entries, setEntries] = useState<CollectionEntry[]>([]);
   const [q, setQ] = useState("");
   const [sort, setSort] = useState("value");
-  const [showImport, setShowImport] = useState(false);
+  const [panel, setPanel] = useState<Panel>(null);
+  const [adding, setAdding] = useState(false);
+  const [selected, setSelected] = useState<CollectionEntry | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const notify = (m: string) => {
+    setToast(m);
+    setTimeout(() => setToast(null), 3000);
+    void reload();
+  };
 
   const reload = useCallback(async () => {
     const params = new URLSearchParams({ sort, limit: "100" });
@@ -29,7 +43,7 @@ export function Collection() {
     ]);
     setSummary(s);
     setEntries(l.entries);
-    if (s.entries === 0) setShowImport(true);
+    if (s.entries === 0) setPanel("import");
   }, [q, sort]);
 
   useEffect(() => {
@@ -51,10 +65,17 @@ export function Collection() {
         </section>
       )}
 
-      <button className="secondary" onClick={() => setShowImport((v) => !v)}>
-        {showImport ? "Chiudi import" : "Importa da Manabox"}
-      </button>
-      {showImport && <ImportPanel onDone={reload} canBaseline={summary?.entries === 0} />}
+      <button onClick={() => setAdding(true)}>+ Aggiungi carta</button>
+      <div className="toolbar">
+        <button className="secondary grow" onClick={() => setPanel(panel === "import" ? null : "import")}>
+          Importa da Manabox
+        </button>
+        <button className="secondary grow" onClick={() => setPanel(panel === "export" ? null : "export")}>
+          Esporta per Manabox
+        </button>
+      </div>
+      {panel === "import" && <ImportPanel onDone={reload} canBaseline={summary?.entries === 0} />}
+      {panel === "export" && <ExportPanel />}
 
       <div className="toolbar">
         <input type="search" placeholder="Cerca per nome…" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -67,12 +88,13 @@ export function Collection() {
 
       <ul className="cards">
         {entries.map((e) => (
-          <li key={e.id}>
+          <li key={e.id} onClick={() => setSelected(e)} role="button" tabIndex={0}
+            onKeyDown={(k) => k.key === "Enter" && setSelected(e)}>
             <div className="card-main">
               <strong>{e.name}</strong>
               <span className="meta">
                 {e.setCode.toUpperCase()} #{e.collectorNumber}
-                {FINISH_LABEL[e.finish] && <span className="badge">{FINISH_LABEL[e.finish]}</span>}
+                {FINISH_BADGE[e.finish] && <span className="badge">{FINISH_BADGE[e.finish]}</span>}
                 {e.language !== "en" && <span className="badge">{e.language.toUpperCase()}</span>}
               </span>
             </div>
@@ -83,6 +105,10 @@ export function Collection() {
           </li>
         ))}
       </ul>
+
+      {adding && <AddCard onClose={() => setAdding(false)} onAdded={notify} />}
+      {selected && <CardSheet entry={selected} onClose={() => setSelected(null)} onChanged={notify} />}
+      {toast && <div className="toast">{toast}</div>}
     </div>
   );
 }
