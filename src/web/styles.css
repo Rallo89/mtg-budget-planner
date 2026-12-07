@@ -96,3 +96,28 @@ button.danger { background: #c62828; }
 .remove-row button { flex: 1; }
 .small-list { margin: 0; padding-left: 18px; font-size: 0.85rem; color: var(--muted); }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(72px + env(safe-area-inset-bottom)); background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 0.9rem; z-index: 20; }
+
+.segmented { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 3px; gap: 3px; }
+.segmented button { background: none; color: var(--muted); min-height: 38px; padding: 6px; }
+.segmented button.active { background: var(--accent); color: #fff; }
+.check { display: flex; gap: 8px; align-items: center; font-size: 0.85rem; color: var(--muted); }
+.check input { min-height: 0; }
+.row-between { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.big { font-size: 1.4rem; font-weight: 700; }
+.negative { color: #c62828; }
+.positive { color: #2e7d32; }
+@media (prefers-color-scheme: dark) { .negative { color: #ef9a9a; } .positive { color: #a5d6a7; } }
+.month-nav { display: flex; justify-content: space-between; align-items: center; text-transform: capitalize; }
+.month-nav button { font-size: 1.6rem; }
+.button-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.section-title { margin: 8px 0 0; font-size: 0.95rem; }
+.cards li.static { cursor: default; }
+.cards li.column { flex-direction: column; gap: 6px; }
+button.small { padding: 6px 10px; min-height: 34px; font-size: 0.8rem; }
+.form-grid.three { grid-template-columns: repeat(3, 1fr); }
+.status { font-size: 0.75rem; font-weight: 600; border-radius: 6px; padding: 2px 6px; background: var(--border); }
+.status-shipped, .status-reserved { background: #fff3cd; color: #7a5b00; }
+.status-received, .status-shipped.sale { background: #e0f2e9; color: #1b5e20; }
+.status-problem { background: #fde2e1; color: #b71c1c; }
+.status-cancelled { opacity: 0.6; }
+.badge.warn { border-color: #e0a800; color: #9a7400; }

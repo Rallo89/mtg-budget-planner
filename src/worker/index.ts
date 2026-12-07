@@ -5,6 +5,16 @@ import { collectionSummary, listCollection, type CollectionSort } from "./collec
 import { confirmDelta, deltaPreview, fullExport } from "./exports";
 import { applyChunk, startImport } from "./imports";
 import { addCopyStatements, cardStatement, priceStatement, removeCopies, StockError } from "./stock";
+import {
+  addLedgerEntry, budgetView, currentMonth, deleteLedgerEntry, saveBudgetSettings, setMonthBudget, today, transfer,
+  type BudgetSettings, type Envelope, type LedgerInput,
+} from "./budget";
+import { borrowIn, lendOut, listLoans, returnLoan } from "./loans";
+import {
+  addOrderItems, createOrder, getOrder, listOrders, receiveOrder, removeOrderItem, updateOrder,
+  type OrderInput, type OrderItemInput, type OrderPatch,
+} from "./orders";
+import { cancelSale, createSale, listSales, shipSale, type SaleInput } from "./sales";
 
 export interface Env {
   DB: D1Database;
@@ -74,6 +84,88 @@ app.get("/export/manabox/delta", async (c) => c.json(await deltaPreview(c.env.DB
 app.post("/export/manabox/delta/confirm", async (c) => {
   const { upToEventId } = await c.req.json<{ upToEventId: number }>();
   return c.json({ exportId: await confirmDelta(c.env.DB, upToEventId, now()) });
+});
+
+// --- Budget ---
+
+app.get("/budget", async (c) => {
+  const ts = now();
+  return c.json(await budgetView(c.env.DB, c.req.query("month") || currentMonth(new Date(ts)), ts));
+});
+app.put("/budget/months/:month", async (c) => {
+  const { amount } = await c.req.json<{ amount: number }>();
+  await setMonthBudget(c.env.DB, c.req.param("month"), amount, now());
+  return c.json({ ok: true });
+});
+app.put("/budget/settings", async (c) => {
+  await saveBudgetSettings(c.env.DB, await c.req.json<Partial<BudgetSettings>>());
+  return c.json({ ok: true });
+});
+app.post("/budget/entries", async (c) => {
+  await addLedgerEntry(c.env.DB, await c.req.json<LedgerInput>(), now());
+  return c.json({ ok: true });
+});
+app.delete("/budget/entries/:id", async (c) => {
+  await deleteLedgerEntry(c.env.DB, Number(c.req.param("id")));
+  return c.json({ ok: true });
+});
+app.post("/budget/transfer", async (c) => {
+  const { from, to, amount } = await c.req.json<{ from: Envelope; to: Envelope; amount: number }>();
+  await transfer(c.env.DB, from, to, amount, now());
+  return c.json({ ok: true });
+});
+
+// --- Ordini ---
+
+app.get("/orders", async (c) => c.json({ orders: await listOrders(c.env.DB, c.req.query("open") === "1") }));
+app.post("/orders", async (c) => c.json({ id: await createOrder(c.env.DB, await c.req.json<OrderInput>(), now()) }));
+app.get("/orders/:id", async (c) => c.json(await getOrder(c.env.DB, Number(c.req.param("id")))));
+app.patch("/orders/:id", async (c) => {
+  await updateOrder(c.env.DB, Number(c.req.param("id")), await c.req.json<OrderPatch>(), now());
+  return c.json({ ok: true });
+});
+app.post("/orders/:id/items", async (c) => {
+  const { items } = await c.req.json<{ items: OrderItemInput[] }>();
+  await addOrderItems(c.env.DB, Number(c.req.param("id")), items, now());
+  return c.json({ ok: true });
+});
+app.delete("/orders/:id/items/:itemId", async (c) => {
+  await removeOrderItem(c.env.DB, Number(c.req.param("id")), Number(c.req.param("itemId")), now());
+  return c.json({ ok: true });
+});
+app.post("/orders/:id/receive", async (c) => {
+  const { items } = await c.req.json<{ items: Array<{ itemId: number; quantity: number }> | null }>();
+  await receiveOrder(c.env.DB, Number(c.req.param("id")), items ?? null, now());
+  return c.json({ ok: true });
+});
+
+// --- Vendite ---
+
+app.get("/sales", async (c) => c.json({ sales: await listSales(c.env.DB, c.req.query("open") === "1") }));
+app.post("/sales", async (c) => c.json({ id: await createSale(c.env.DB, await c.req.json<SaleInput>(), now()) }));
+app.post("/sales/:id/ship", async (c) => {
+  await shipSale(c.env.DB, Number(c.req.param("id")), now());
+  return c.json({ ok: true });
+});
+app.post("/sales/:id/cancel", async (c) => {
+  await cancelSale(c.env.DB, Number(c.req.param("id")), now());
+  return c.json({ ok: true });
+});
+
+// --- Prestiti ---
+
+app.get("/loans", async (c) => c.json({ loans: await listLoans(c.env.DB, c.req.query("open") === "1") }));
+app.post("/loans/out", async (c) => {
+  await lendOut(c.env.DB, await c.req.json<Parameters<typeof lendOut>[1]>());
+  return c.json({ ok: true });
+});
+app.post("/loans/in", async (c) => {
+  await borrowIn(c.env.DB, await c.req.json<Parameters<typeof borrowIn>[1]>());
+  return c.json({ ok: true });
+});
+app.post("/loans/:id/return", async (c) => {
+  await returnLoan(c.env.DB, Number(c.req.param("id")), today());
+  return c.json({ ok: true });
 });
 
 app.onError((err, c) => {

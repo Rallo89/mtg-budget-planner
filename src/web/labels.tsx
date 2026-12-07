@@ -41,3 +41,30 @@ export function downloadText(filename: string, text: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+export type Envelope = "short" | "long" | "opportunity";
+export const ENVELOPE_LABEL: Record<Envelope, string> = {
+  short: "Breve termine",
+  long: "Lungo termine",
+  opportunity: "Occasioni",
+};
+export const ENVELOPE_HINT: Record<Envelope, string> = {
+  short: "Mazzi attivi",
+  long: "Mazzi futuri (es. Legacy)",
+  opportunity: "Carte sotto la media",
+};
+
+/** Data di oggi (YYYY-MM-DD) nel fuso del dispositivo. */
+export const todayLocal = () => new Date().toLocaleDateString("en-CA");
+
+export function EnvelopeSelect({ value, onChange }: { value: Envelope; onChange: (e: Envelope) => void }) {
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value as Envelope)}>
+      {(Object.keys(ENVELOPE_LABEL) as Envelope[]).map((k) => (
+        <option key={k} value={k}>
+          {ENVELOPE_LABEL[k]}
+        </option>
+      ))}
+    </select>
+  );
+}

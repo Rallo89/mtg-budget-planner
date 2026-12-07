@@ -96,6 +96,8 @@ export function Collection() {
                 {e.setCode.toUpperCase()} #{e.collectorNumber}
                 {FINISH_BADGE[e.finish] && <span className="badge">{FINISH_BADGE[e.finish]}</span>}
                 {e.language !== "en" && <span className="badge">{e.language.toUpperCase()}</span>}
+                {e.status === "reserved" && <span className="badge warn">Venduta</span>}
+                {e.status === "lent_out" && <span className="badge warn">Prestata</span>}
               </span>
             </div>
             <div className="card-side">

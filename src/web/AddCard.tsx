@@ -1,95 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { CopyInput } from "../shared/api";
 import type { Finish } from "../shared/editions";
-import { isOldFrame } from "../shared/editions";
-import { formatEur, parsePrice } from "../shared/money";
-import { ScryfallClient, toCardRow, toPriceRow, type ScryfallCard } from "../shared/scryfall";
+import { toCardRow, toPriceRow, type ScryfallCard } from "../shared/scryfall";
 import { apiPost } from "./api";
+import { CardPicker, finishesOf, PickedCard } from "./CardPicker";
 import { CONDITIONS, FINISH_LABEL, LANGUAGES, parseEuroInput } from "./labels";
 import { Sheet } from "./Sheet";
 
-const sf = new ScryfallClient();
-
-const imageOf = (c: ScryfallCard) => c.image_uris?.small ?? c.card_faces?.[0]?.image_uris?.small;
-const priceOf = (c: ScryfallCard, f: Finish) =>
-  parsePrice(f === "nonfoil" ? c.prices.eur : (c.prices.eur_foil ?? c.prices.eur));
-
 export function AddCard({ onClose, onAdded }: { onClose: () => void; onAdded: (msg: string) => void }) {
-  const [q, setQ] = useState("");
-  const [names, setNames] = useState<string[]>([]);
-  const [name, setName] = useState<string | null>(null);
-  const [prints, setPrints] = useState<ScryfallCard[] | null>(null);
   const [print, setPrint] = useState<ScryfallCard | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (name || q.trim().length < 2) return setNames([]);
-    const t = setTimeout(() => {
-      sf.autocomplete(q.trim()).then(setNames, (e: Error) => setError(e.message));
-    }, 250);
-    return () => clearTimeout(t);
-  }, [q, name]);
-
-  async function pickName(n: string) {
-    setName(n);
-    setNames([]);
-    setPrints(null);
-    try {
-      setPrints(await sf.printsByName(n)); // Scryfall: più recenti per prime
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }
-
   return (
     <Sheet title="Aggiungi carta" onClose={onClose}>
-      {!print && (
-        <>
-          <input
-            type="search"
-            autoFocus
-            placeholder="Nome della carta (in inglese)…"
-            value={name ?? q}
-            onChange={(e) => {
-              setName(null);
-              setPrints(null);
-              setQ(e.target.value);
-            }}
-          />
-          {names.length > 0 && (
-            <ul className="suggestions">
-              {names.map((n) => (
-                <li key={n}>
-                  <button className="link" onClick={() => void pickName(n)}>
-                    {n}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {name && !prints && !error && <p className="hint">Carico le stampe…</p>}
-          {prints && (
-            <>
-              <p className="hint">{prints.length} stampe: scegli quella che hai.</p>
-              <div className="print-grid">
-                {prints.map((p) => (
-                  <button key={p.id} className="print" onClick={() => setPrint(p)}>
-                    {imageOf(p) ? <img src={imageOf(p)} alt="" loading="lazy" /> : <div className="noimg" />}
-                    <span>
-                      {p.set.toUpperCase()} #{p.collector_number}
-                    </span>
-                    <span className="meta">{fmt(priceOf(p, "nonfoil"))}</span>
-                    {(isOldFrame({ frame: p.frame, fullArt: p.full_art }) || p.full_art) && (
-                      <span className="badge">{p.full_art ? "Full art" : "Old frame"}</span>
-                    )}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-        </>
-      )}
-      {print && (
+      {print ? (
         <CopyForm
           print={print}
           onBack={() => setPrint(null)}
@@ -98,19 +20,15 @@ export function AddCard({ onClose, onAdded }: { onClose: () => void; onAdded: (m
             onClose();
           }}
         />
+      ) : (
+        <CardPicker onPick={setPrint} />
       )}
-      {error && <p className="error">{error}</p>}
     </Sheet>
   );
 }
 
-const fmt = (c: number | null) => (c == null ? "n.d." : formatEur(c));
-
 function CopyForm({ print, onBack, onSaved }: { print: ScryfallCard; onBack: () => void; onSaved: (m: string) => void }) {
-  const finishes = useMemo(
-    () => print.finishes.filter((f): f is Finish => f === "nonfoil" || f === "foil" || f === "etched"),
-    [print],
-  );
+  const finishes = useMemo(() => finishesOf(print), [print]);
   const [finish, setFinish] = useState<Finish>(finishes[0] ?? "nonfoil");
   const [condition, setCondition] = useState("near_mint");
   const [language, setLanguage] = useState("it");
@@ -143,22 +61,9 @@ function CopyForm({ print, onBack, onSaved }: { print: ScryfallCard; onBack: () 
     }
   }
 
-  const img = print.image_uris?.normal ?? print.card_faces?.[0]?.image_uris?.normal;
   return (
     <div className="stack">
-      <div className="picked">
-        {img && <img src={img} alt={print.name} />}
-        <div className="stack">
-          <strong>{print.name}</strong>
-          <span className="meta">
-            {print.set_name} · #{print.collector_number}
-          </span>
-          <span className="meta">Trend: {fmt(priceOf(print, finish))}</span>
-          <button className="link" onClick={onBack}>
-            Cambia stampa
-          </button>
-        </div>
-      </div>
+      <PickedCard print={print} finish={finish} onChange={onBack} />
       <div className="form-grid">
         <label className="field">
           <span>Finitura</span>

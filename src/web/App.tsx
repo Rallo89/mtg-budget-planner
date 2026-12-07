@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
+import { Budget } from "./Budget";
 import { Collection } from "./Collection";
+import { Trades } from "./Trades";
 
 const SECTIONS = [
   { id: "collection", label: "Collezione" },
   { id: "decks", label: "Mazzi" },
-  { id: "orders", label: "Ordini" },
+  { id: "orders", label: "Movimenti" },
   { id: "budget", label: "Budget" },
   { id: "plan", label: "Piano" },
 ] as const;
@@ -31,7 +33,10 @@ export function App() {
         <span className="status">{health}</span>
       </header>
       <main className="content">
-        {section === "collection" ? <Collection /> : <p className="placeholder">Sezione in costruzione.</p>}
+        {section === "collection" && <Collection />}
+        {section === "orders" && <Trades />}
+        {section === "budget" && <Budget />}
+        {(section === "decks" || section === "plan") && <p className="placeholder">Sezione in costruzione.</p>}
       </main>
       <nav className="tabbar">
         {SECTIONS.map((s) => (

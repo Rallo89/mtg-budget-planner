@@ -130,3 +130,116 @@ export async function removeCopies(db: D1Database, itemId: number, quantity: num
   ]);
   return { remaining: item.quantity - quantity };
 }
+
+export type CopyStatus = "available" | "reserved" | "lent_out";
+
+export interface ItemRow {
+  id: number;
+  scryfall_id: string;
+  finish: string;
+  condition: string;
+  language: string;
+  status: CopyStatus;
+  signed: number;
+  altered: number;
+  misprint: number;
+  quantity: number;
+  reference_price: number | null;
+  paid_total: number;
+  paid_qty: number;
+  acquired_at: string | null;
+}
+
+export interface CopyKey {
+  scryfall_id: string;
+  finish: string;
+  condition: string;
+  language: string;
+  signed: number;
+  altered: number;
+  misprint: number;
+}
+
+export async function getItem(db: D1Database, id: number): Promise<ItemRow> {
+  const row = await db.prepare("SELECT * FROM collection_items WHERE id = ?").bind(id).first<ItemRow>();
+  if (!row) throw new StockError("Carta non trovata in collezione", 404);
+  return row;
+}
+
+export async function getItemByKey(db: D1Database, k: CopyKey, status: CopyStatus): Promise<ItemRow | null> {
+  return db
+    .prepare(
+      `SELECT * FROM collection_items WHERE scryfall_id = ? AND finish = ? AND condition = ? AND language = ?
+         AND signed = ? AND altered = ? AND misprint = ? AND status = ?`,
+    )
+    .bind(k.scryfall_id, k.finish, k.condition, k.language, k.signed, k.altered, k.misprint, status)
+    .first<ItemRow>();
+}
+
+/** Quota del prezzo pagato che segue `qty` copie su `row.quantity`. */
+function paidShare(row: ItemRow, qty: number) {
+  const paidQty = Math.floor((row.paid_qty * qty) / row.quantity);
+  const paidTotal = row.paid_qty === 0 ? 0 : Math.round((row.paid_total * paidQty) / row.paid_qty);
+  return { paidQty, paidTotal };
+}
+
+/** Toglie `qty` copie da una riga (aggiorna o cancella), conservando la quota di prezzo pagato. */
+function takeStatements(db: D1Database, row: ItemRow, qty: number) {
+  const { paidQty, paidTotal } = paidShare(row, qty);
+  return qty === row.quantity
+    ? [db.prepare("DELETE FROM collection_items WHERE id = ?").bind(row.id)]
+    : [
+        db
+          .prepare(
+            "UPDATE collection_items SET quantity = quantity - ?, paid_qty = paid_qty - ?, paid_total = paid_total - ? WHERE id = ?",
+          )
+          .bind(qty, paidQty, paidTotal, row.id),
+      ];
+}
+
+/**
+ * Sposta copie tra stati (disponibile, riservata, prestata). La proprietà non cambia:
+ * nessun evento, nessun export verso Manabox.
+ */
+export function moveStatements(db: D1Database, row: ItemRow, qty: number, to: CopyStatus) {
+  if (!Number.isInteger(qty) || qty <= 0) throw new StockError("Quantità non valida", 400);
+  if (qty > row.quantity) throw new StockError(`Ne hai solo ${row.quantity} in questo stato`, 409);
+  if (to === row.status) throw new StockError("Le copie sono già in questo stato", 409);
+  const { paidQty, paidTotal } = paidShare(row, qty);
+  return [
+    ...takeStatements(db, row, qty),
+    db
+      .prepare(
+        `INSERT INTO collection_items (scryfall_id, finish, condition, language, status, signed, altered, misprint,
+           quantity, reference_price, paid_total, paid_qty, acquired_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+         ON CONFLICT (scryfall_id, finish, condition, language, signed, altered, misprint, status) DO UPDATE SET
+           quantity = collection_items.quantity + excluded.quantity,
+           paid_total = collection_items.paid_total + excluded.paid_total,
+           paid_qty = collection_items.paid_qty + excluded.paid_qty,
+           reference_price = COALESCE(collection_items.reference_price, excluded.reference_price)`,
+      )
+      .bind(
+        row.scryfall_id, row.finish, row.condition, row.language, to, row.signed, row.altered, row.misprint,
+        qty, row.reference_price, paidTotal, paidQty, row.acquired_at,
+      ),
+  ];
+}
+
+/** Le copie escono dalla collezione (es. vendita spedita): evento negativo, da riportare in Manabox. */
+export function dropStatements(db: D1Database, row: ItemRow, qty: number, meta: EventMeta) {
+  if (qty > row.quantity) throw new StockError(`Ne hai solo ${row.quantity}`, 409);
+  return [
+    db
+      .prepare(
+        `INSERT INTO collection_events (ts, kind, scryfall_id, finish, condition, language, signed, altered, misprint,
+           delta, ref_type, ref_id, export_id)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      )
+      .bind(
+        meta.now, meta.kind, row.scryfall_id, row.finish, row.condition, row.language, row.signed, row.altered,
+        row.misprint, -qty, meta.refType, meta.refId, meta.exportId,
+      ),
+    ...takeStatements(db, row, qty),
+  ];
+}

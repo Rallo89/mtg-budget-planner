@@ -176,6 +176,7 @@ CREATE TABLE sales (
   notes          TEXT
 );
 
+-- Le colonne della copia identificano la riga 'reserved' in collection_items.
 CREATE TABLE sale_items (
   id            INTEGER PRIMARY KEY,
   sale_id       INTEGER NOT NULL REFERENCES sales(id) ON DELETE CASCADE,
@@ -183,6 +184,9 @@ CREATE TABLE sale_items (
   finish        TEXT NOT NULL,
   condition     TEXT NOT NULL,
   language      TEXT NOT NULL,
+  signed        INTEGER NOT NULL DEFAULT 0,
+  altered       INTEGER NOT NULL DEFAULT 0,
+  misprint      INTEGER NOT NULL DEFAULT 0,
   quantity      INTEGER NOT NULL CHECK (quantity > 0),
   unit_price    INTEGER NOT NULL
 );
@@ -193,6 +197,13 @@ CREATE TABLE loans (
   direction    TEXT NOT NULL CHECK (direction IN ('in','out')),
   person       TEXT NOT NULL,
   scryfall_id  TEXT NOT NULL REFERENCES cards(scryfall_id),
+  -- Copia prestata ('out'): identifica la riga 'lent_out' in collection_items.
+  finish       TEXT NOT NULL DEFAULT 'nonfoil',
+  condition    TEXT NOT NULL DEFAULT 'near_mint',
+  language     TEXT NOT NULL DEFAULT 'en',
+  signed       INTEGER NOT NULL DEFAULT 0,
+  altered      INTEGER NOT NULL DEFAULT 0,
+  misprint     INTEGER NOT NULL DEFAULT 0,
   quantity     INTEGER NOT NULL CHECK (quantity > 0),
   started_at   TEXT NOT NULL,
   due_at       TEXT,
@@ -213,6 +224,7 @@ CREATE TABLE ledger_entries (
   note      TEXT
 );
 CREATE INDEX idx_ledger_month ON ledger_entries(month);
+CREATE INDEX idx_ledger_ref ON ledger_entries(ref_type, ref_id);
 
 -- Budget mensile, modificabile mese per mese.
 CREATE TABLE monthly_budgets (

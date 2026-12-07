@@ -11,7 +11,8 @@ export async function collectionSummary(db: D1Database): Promise<CollectionSumma
       `SELECT COUNT(*) AS entries, COALESCE(SUM(ci.quantity), 0) AS copies,
          COALESCE(SUM(ci.quantity * ${UNIT_PRICE}), 0) AS value,
          COALESCE(SUM(CASE WHEN ${UNIT_PRICE} IS NULL THEN ci.quantity ELSE 0 END), 0) AS unpriced
-       FROM collection_items ci LEFT JOIN latest_prices lp ON lp.scryfall_id = ci.scryfall_id`,
+       FROM collection_items ci LEFT JOIN latest_prices lp ON lp.scryfall_id = ci.scryfall_id
+       WHERE ci.status <> 'reserved'  -- le riservate sono già vendute`,
     ),
     db.prepare(
       `SELECT COALESCE(SUM(oi.quantity - oi.received_qty), 0) AS copies,
