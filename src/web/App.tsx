@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Budget } from "./Budget";
 import { Collection } from "./Collection";
+import { Decks } from "./Decks";
+import { PlanView } from "./Plan";
 import { Trades } from "./Trades";
 
 const SECTIONS = [
@@ -36,7 +38,8 @@ export function App() {
         {section === "collection" && <Collection />}
         {section === "orders" && <Trades />}
         {section === "budget" && <Budget />}
-        {(section === "decks" || section === "plan") && <p className="placeholder">Sezione in costruzione.</p>}
+        {section === "decks" && <Decks />}
+        {section === "plan" && <PlanView />}
       </main>
       <nav className="tabbar">
         {SECTIONS.map((s) => (

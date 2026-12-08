@@ -7,6 +7,9 @@ import { parsePrice } from "./money";
 
 const BASE = "https://api.scryfall.com";
 const MIN_INTERVAL_MS = 100;
+// Scryfall limita più strettamente ricerca, collection e named (circa 2 al secondo).
+const SLOW_INTERVAL_MS = 550;
+const intervalFor = (url: string) => (/\/cards\/(search|collection|named)/.test(url) ? SLOW_INTERVAL_MS : MIN_INTERVAL_MS);
 
 export interface ScryfallCard {
   id: string;
@@ -44,10 +47,12 @@ export class ScryfallClient {
     private readonly fetchImpl: typeof fetch = (input, init) => fetch(input, init),
   ) {}
 
-  private async request<T>(url: string, init?: RequestInit): Promise<T> {
-    const wait = this.last + MIN_INTERVAL_MS - Date.now();
+  private async request<T>(url: string, init?: RequestInit, attempt = 0): Promise<T> {
+    // Prenota l'intervallo prima di attendere: chiamate concorrenti restano distanziate.
+    const slot = Math.max(this.last + intervalFor(url), Date.now());
+    this.last = slot;
+    const wait = slot - Date.now();
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-    this.last = Date.now();
     const res = await this.fetchImpl(url, {
       ...init,
       headers: {
@@ -56,7 +61,12 @@ export class ScryfallClient {
         ...(init?.body ? { "Content-Type": "application/json" } : {}),
       },
     });
-    if (!res.ok) throw new Error(`Scryfall ${res.status} su ${url}`);
+    if (res.status === 429 && attempt < 3) {
+      // Troppe richieste: Scryfall chiede di rallentare. Pausa crescente e riprova.
+      this.last = Date.now() + 2000 * (attempt + 1);
+      return this.request<T>(url, init, attempt + 1);
+    }
+    if (!res.ok) throw new Error(`Scryfall ha risposto ${res.status} (${new URL(url).pathname})`);
     return (await res.json()) as T;
   }
 
@@ -92,19 +102,26 @@ export class ScryfallClient {
 
   /** Carte per Scryfall ID, a blocchi da 75 (limite dell'endpoint). */
   async cardsById(ids: string[]): Promise<{ found: ScryfallCard[]; notFound: string[] }> {
+    const r = await this.collection(ids.map((id) => ({ id })));
+    return { found: r.found, notFound: r.notFound.map((n) => n.id ?? "").filter(Boolean) };
+  }
+
+  /** Carte per nome (una stampa per nome), a blocchi da 75. */
+  async cardsByName(names: string[]): Promise<{ found: ScryfallCard[]; notFound: string[] }> {
+    const r = await this.collection(names.map((name) => ({ name })));
+    return { found: r.found, notFound: r.notFound.map((n) => n.name ?? "").filter(Boolean) };
+  }
+
+  private async collection(identifiers: Array<{ id?: string; name?: string }>) {
     const found: ScryfallCard[] = [];
-    const notFound: string[] = [];
-    for (let i = 0; i < ids.length; i += 75) {
-      const chunk = ids.slice(i, i + 75);
+    const notFound: Array<{ id?: string; name?: string }> = [];
+    for (let i = 0; i < identifiers.length; i += 75) {
       const r = await this.request<ListResponse<ScryfallCard>>(`${BASE}/cards/collection`, {
         method: "POST",
-        body: JSON.stringify({ identifiers: chunk.map((id) => ({ id })) }),
+        body: JSON.stringify({ identifiers: identifiers.slice(i, i + 75) }),
       });
       found.push(...r.data);
-      for (const nf of r.not_found ?? []) {
-        const id = (nf as { id?: string }).id;
-        if (id) notFound.push(id);
-      }
+      notFound.push(...((r.not_found ?? []) as Array<{ id?: string; name?: string }>));
     }
     return { found, notFound };
   }

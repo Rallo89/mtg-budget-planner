@@ -123,6 +123,12 @@ CREATE TABLE deck_cards (
   PRIMARY KEY (deck_id, oracle_id, board)
 );
 
+-- Carte di cui sono note tutte le stampe (per suggerire la stampa da comprare).
+CREATE TABLE oracle_sync (
+  oracle_id  TEXT PRIMARY KEY,
+  synced_at  TEXT NOT NULL
+);
+
 -- Regole di edizione: per formato, con eccezioni per singola carta.
 CREATE TABLE edition_rules (
   format  TEXT PRIMARY KEY,
@@ -250,4 +256,5 @@ INSERT INTO settings (key, value) VALUES
   ('envelope_split', '{"short":60,"long":30,"opportunity":10}'),
   ('extra_income_envelope', '"long"'),
   ('rotation_threshold_months', '4'),
-  ('sell_threshold', '500');
+  ('sell_threshold', '500'),
+  ('plan_allow_long', 'false');

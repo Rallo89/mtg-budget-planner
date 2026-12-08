@@ -15,6 +15,11 @@ import {
   type OrderInput, type OrderItemInput, type OrderPatch,
 } from "./orders";
 import { cancelSale, createSale, listSales, shipSale, type SaleInput } from "./sales";
+import {
+  createDeck, deleteDeck, getDeck, listDecks, replaceDeckCards, saveCardsBulk, syncNeeded, updateDeck,
+  type DeckCardInput, type DeckMeta,
+} from "./decks";
+import { planData, setAllowLong, setCardRule, setFormatRule } from "./plan";
 
 export interface Env {
   DB: D1Database;
@@ -165,6 +170,52 @@ app.post("/loans/in", async (c) => {
 });
 app.post("/loans/:id/return", async (c) => {
   await returnLoan(c.env.DB, Number(c.req.param("id")), today());
+  return c.json({ ok: true });
+});
+
+// --- Mazzi e piano ---
+
+type DeckBody = { cards: DeckCardInput[]; cardRows: CardRow[] };
+
+app.get("/decks", async (c) => c.json({ decks: await listDecks(c.env.DB) }));
+app.post("/decks", async (c) => {
+  const b = await c.req.json<{ meta: DeckMeta } & DeckBody>();
+  return c.json({ id: await createDeck(c.env.DB, b.meta, b.cards, b.cardRows, now()) });
+});
+app.get("/decks/sync-needed", async (c) => c.json({ cards: await syncNeeded(c.env.DB, now()) }));
+app.get("/decks/:id", async (c) => c.json(await getDeck(c.env.DB, Number(c.req.param("id")))));
+app.patch("/decks/:id", async (c) => {
+  await updateDeck(c.env.DB, Number(c.req.param("id")), await c.req.json<Partial<DeckMeta>>());
+  return c.json({ ok: true });
+});
+app.put("/decks/:id/cards", async (c) => {
+  const b = await c.req.json<DeckBody>();
+  await replaceDeckCards(c.env.DB, Number(c.req.param("id")), b.cards, b.cardRows);
+  return c.json({ ok: true });
+});
+app.delete("/decks/:id", async (c) => {
+  await deleteDeck(c.env.DB, Number(c.req.param("id")));
+  return c.json({ ok: true });
+});
+app.post("/cards/bulk", async (c) => {
+  const b = await c.req.json<{ cards: CardRow[]; prices: PriceRow[]; oracleIds: string[] }>();
+  await saveCardsBulk(c.env.DB, b.cards, b.prices, b.oracleIds, now());
+  return c.json({ ok: true });
+});
+app.get("/plan/data", async (c) => c.json(await planData(c.env.DB, now())));
+app.put("/plan/settings", async (c) => {
+  const { allowLong } = await c.req.json<{ allowLong: boolean }>();
+  await setAllowLong(c.env.DB, allowLong);
+  return c.json({ ok: true });
+});
+app.put("/rules/formats/:format", async (c) => {
+  const { rule } = await c.req.json<{ rule: string }>();
+  await setFormatRule(c.env.DB, c.req.param("format"), rule);
+  return c.json({ ok: true });
+});
+app.put("/rules/cards/:oracleId", async (c) => {
+  const { rule, name } = await c.req.json<{ rule: string | null; name: string }>();
+  await setCardRule(c.env.DB, c.req.param("oracleId"), name, rule);
   return c.json({ ok: true });
 });
 

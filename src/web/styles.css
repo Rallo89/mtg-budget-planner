@@ -55,7 +55,7 @@ input, select { font: inherit; color: var(--text); background: var(--surface); b
 .toolbar input { flex: 1; min-width: 0; }
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
 .field { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--muted); }
-.error { color: #c62828; margin: 0; }
+.error { color: #c62828; margin: 0; overflow-wrap: anywhere; }
 .report p { margin: 0 0 6px; }
 .report ul { font-size: 0.8rem; color: var(--muted); padding-left: 18px; }
 .cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
@@ -121,3 +121,14 @@ button.small { padding: 6px 10px; min-height: 34px; font-size: 0.8rem; }
 .status-problem { background: #fde2e1; color: #b71c1c; }
 .status-cancelled { opacity: 0.6; }
 .badge.warn { border-color: #e0a800; color: #9a7400; }
+
+/* Mazzi e piano */
+.bar { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+.bar span { display: block; height: 100%; background: var(--accent); }
+.deck-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.deck-list li { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+.deck-list li .grow { display: flex; flex-direction: column; gap: 2px; }
+.deck-list li .meta { flex-wrap: wrap; }
+.deck-list li.lacking .qty { color: #c62828; }
+.purchase { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.purchase .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
