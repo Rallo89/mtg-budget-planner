@@ -19,7 +19,8 @@ import {
   createDeck, deleteDeck, getDeck, listDecks, replaceDeckCards, saveCardsBulk, syncNeeded, updateDeck,
   type DeckCardInput, type DeckMeta,
 } from "./decks";
-import { planData, setAllowLong, setCardRule, setFormatRule } from "./plan";
+import { PRICE_GUIDE_URL } from "../shared/cardmarket";
+import { lowNeeded, planData, saveLowPrices, setAllowLong, setCardRule, setFormatRule, setPriceBasis } from "./plan";
 
 export interface Env {
   DB: D1Database;
@@ -204,8 +205,21 @@ app.post("/cards/bulk", async (c) => {
 });
 app.get("/plan/data", async (c) => c.json(await planData(c.env.DB, now())));
 app.put("/plan/settings", async (c) => {
-  const { allowLong } = await c.req.json<{ allowLong: boolean }>();
-  await setAllowLong(c.env.DB, allowLong);
+  const b = await c.req.json<{ allowLong?: boolean; priceBasis?: string }>();
+  if (b.allowLong !== undefined) await setAllowLong(c.env.DB, b.allowLong);
+  if (b.priceBasis !== undefined) await setPriceBasis(c.env.DB, b.priceBasis);
+  return c.json({ ok: true });
+});
+// Il listino Cardmarket non ha CORS: il Worker lo inoltra al browser senza leggerlo (niente CPU).
+app.get("/cardmarket/price-guide", async () => {
+  const r = await fetch(PRICE_GUIDE_URL, { cf: { cacheTtl: 3600, cacheEverything: true } });
+  if (!r.ok) throw new StockError(`Cardmarket ha risposto ${r.status}`, 502);
+  return new Response(r.body, { headers: { "Content-Type": "application/json", "Cache-Control": "private, max-age=3600" } });
+});
+app.get("/prices/low-needed", async (c) => c.json({ cards: await lowNeeded(c.env.DB) }));
+app.post("/prices/low", async (c) => {
+  const { rows } = await c.req.json<{ rows: Array<{ scryfallId: string; eurLow: number | null; eurFoilLow: number | null }> }>();
+  await saveLowPrices(c.env.DB, rows);
   return c.json({ ok: true });
 });
 app.put("/rules/formats/:format", async (c) => {

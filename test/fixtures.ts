@@ -18,6 +18,7 @@ export function card(id: string, over: Partial<CardRow> = {}): CardRow {
     type_line: "Land",
     image_uri: null,
     legalities: "{}",
+    cardmarket_id: null,
     updated_at: "2026-12-07",
     ...over,
   };

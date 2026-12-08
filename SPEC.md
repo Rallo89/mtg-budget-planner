@@ -86,6 +86,10 @@ Usabile da PC e da telefono (PWA installabile). Costo di esercizio: **0 €**.
 
 ### Prezzi
 - Fonte: Scryfall (prezzo `eur` = trend Cardmarket; `eur_foil`, `usd` per completezza).
+- Minimo Cardmarket dal listino pubblico giornaliero (`price_guide_1.json`, ~27 MB, senza CORS),
+  collegato con `cardmarket_id`. Il minimo vale per qualsiasi condizione e lingua e non
+  include la spedizione. Il piano usa il minimo (o il trend, a scelta); se manca, il trend.
+  Il browser lo riceve tramite il Worker, che lo inoltra senza leggerlo.
 - Aggiornamento giornaliero automatico per le carte possedute, in arrivo o necessarie.
 - Storico prezzi salvato (medie 7/30 giorni, tendenza).
 

@@ -31,7 +31,9 @@ export interface Printing {
   scryfallId: string;
   setCode: string;
   collectorNumber: string;
-  price: number | null; // centesimi, non foil
+  price: number | null; // centesimi, non foil: quello usato dal piano (minimo o trend)
+  trend?: number | null; // trend Cardmarket (da Scryfall)
+  low?: number | null; // minimo Cardmarket, qualsiasi condizione e lingua
   preferred: boolean; // old frame o full art
 }
 
@@ -59,6 +61,7 @@ export interface PlanInput {
   balances: Record<Envelope, number>;
   monthly: Record<Envelope, number>; // stanziamento mensile per busta
   allowLong: boolean;
+  priceBasis?: "low" | "trend";
 }
 
 // ---------------- Carte mancanti ----------------

@@ -7,7 +7,7 @@ import type { CardRow, PriceRow } from "../shared/scryfall";
 export class StockError extends Error {
   constructor(
     message: string,
-    readonly status: 400 | 404 | 409,
+    readonly status: 400 | 404 | 409 | 502,
   ) {
     super(message);
   }
@@ -19,18 +19,19 @@ export function cardStatement(db: D1Database, c: CardRow) {
   return db
     .prepare(
       `INSERT INTO cards (scryfall_id, oracle_id, name, set_code, set_name, collector_number, released_at,
-         lang, rarity, frame, full_art, finishes, reserved, type_line, image_uri, legalities, updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+         lang, rarity, frame, full_art, finishes, reserved, type_line, image_uri, legalities, cardmarket_id, updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
        ON CONFLICT (scryfall_id) DO UPDATE SET
          oracle_id=excluded.oracle_id, name=excluded.name, set_name=excluded.set_name,
          frame=excluded.frame, full_art=excluded.full_art, finishes=excluded.finishes,
          reserved=excluded.reserved, type_line=excluded.type_line, image_uri=excluded.image_uri,
-         legalities=excluded.legalities, updated_at=excluded.updated_at`,
+         legalities=excluded.legalities, updated_at=excluded.updated_at,
+         cardmarket_id=COALESCE(excluded.cardmarket_id, cards.cardmarket_id)`,
     )
     .bind(
       c.scryfall_id, c.oracle_id, c.name, c.set_code, c.set_name, c.collector_number, c.released_at,
       c.lang, c.rarity, c.frame, c.full_art, c.finishes, c.reserved, c.type_line, c.image_uri,
-      c.legalities, c.updated_at,
+      c.legalities, c.cardmarket_id ?? null, c.updated_at,
     );
 }
 

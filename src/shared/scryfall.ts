@@ -13,6 +13,7 @@ const intervalFor = (url: string) => (/\/cards\/(search|collection|named)/.test(
 
 export interface ScryfallCard {
   id: string;
+  cardmarket_id?: number;
   oracle_id?: string;
   name: string;
   set: string;
@@ -150,6 +151,7 @@ export function toCardRow(c: ScryfallCard, now: string) {
     type_line: c.type_line ?? face?.type_line ?? "",
     image_uri: c.image_uris?.normal ?? face?.image_uris?.normal ?? null,
     legalities: JSON.stringify(c.legalities),
+    cardmarket_id: c.cardmarket_id ?? null,
     updated_at: now,
   };
 }

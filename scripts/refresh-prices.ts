@@ -1,4 +1,4 @@
-// Aggiornamento prezzi giornaliero da Scryfall verso D1.
+// Aggiornamento prezzi giornaliero verso D1: trend da Scryfall, minimo dal listino Cardmarket.
 // Gira su GitHub Actions (gratuito) perché il piano gratuito dei Worker
 // concede solo 10 ms di CPU per esecuzione.
 //
@@ -9,6 +9,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { indexGuide, PRICE_GUIDE_URL, type GuideEntry } from "../src/shared/cardmarket";
 import { ScryfallClient, toPriceRow } from "../src/shared/scryfall";
 
 const target = process.argv.includes("--remote") ? "--remote" : "--local";
@@ -50,9 +51,18 @@ async function main() {
   const { found, notFound } = await sf.cardsById(ids);
   if (notFound.length) console.warn(`Non trovate su Scryfall: ${notFound.join(", ")}`);
 
-  const values = found
-    .map((c) => toPriceRow(c, day))
-    .map((p) => `(${[p.scryfall_id, p.day, p.eur, p.eur_foil, p.usd].map(sqlValue).join(",")})`);
+  const res = await fetch(PRICE_GUIDE_URL);
+  if (!res.ok) throw new Error(`Listino Cardmarket: ${res.status}`);
+  const guide = indexGuide((await res.json()) as { priceGuides: GuideEntry[] });
+
+  const values = found.map((c) => {
+    const p = toPriceRow(c, day);
+    const low = c.cardmarket_id ? guide.get(c.cardmarket_id) : undefined;
+    return `(${[p.scryfall_id, p.day, p.eur, p.eur_foil, p.usd, low?.eurLow ?? null, low?.eurFoilLow ?? null, 1].map(sqlValue).join(",")})`;
+  });
+  const cmIds = found
+    .filter((c) => c.cardmarket_id)
+    .map((c) => `UPDATE cards SET cardmarket_id = ${c.cardmarket_id} WHERE scryfall_id = ${sqlValue(c.id)} AND cardmarket_id IS NULL;`);
 
   const dir = mkdtempSync(join(tmpdir(), "prices-"));
   try {
@@ -60,8 +70,9 @@ async function main() {
     const statements: string[] = [];
     for (let i = 0; i < values.length; i += 500)
       statements.push(
-        `INSERT OR REPLACE INTO card_prices (scryfall_id, day, eur, eur_foil, usd) VALUES\n${values.slice(i, i + 500).join(",\n")};`,
+        `INSERT OR REPLACE INTO card_prices (scryfall_id, day, eur, eur_foil, usd, eur_low, eur_foil_low, low_checked) VALUES\n${values.slice(i, i + 500).join(",\n")};`,
       );
+    statements.push(...cmIds);
     writeFileSync(file, statements.join("\n"));
     d1(["--file", file]);
   } finally {

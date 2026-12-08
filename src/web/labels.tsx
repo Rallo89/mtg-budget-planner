@@ -1,3 +1,5 @@
+import { formatEur } from "../shared/money";
+
 export const CONDITIONS = [
   ["mint", "Mint"],
   ["near_mint", "Near Mint"],
@@ -67,4 +69,11 @@ export function EnvelopeSelect({ value, onChange }: { value: Envelope; onChange:
       ))}
     </select>
   );
+}
+
+/** "min 0,20 € · trend 1,81 €", segnalando quale usa il piano. */
+export function priceLabel(p: { price: number | null; low?: number | null; trend?: number | null }, basis: "low" | "trend" = "low") {
+  const eur = (v: number | null | undefined) => (v == null ? "n.d." : formatEur(v));
+  if (basis === "low" && p.low == null) return `trend ${eur(p.trend ?? p.price)} (minimo n.d.)`;
+  return basis === "low" ? `min ${eur(p.low)} · trend ${eur(p.trend)}` : `trend ${eur(p.trend ?? p.price)} · min ${eur(p.low)}`;
 }

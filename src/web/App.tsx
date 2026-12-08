@@ -26,32 +26,28 @@ export function App() {
       .catch(() => setHealth("API non raggiungibile"));
   }, []);
 
-  const current = SECTIONS.find((s) => s.id === section)!;
-
   return (
     <div className="app">
-      <header className="topbar">
-        <h1>{current.label}</h1>
-        <span className="status">{health}</span>
-      </header>
-      <main className="content">
-        {section === "collection" && <Collection />}
-        {section === "orders" && <Trades />}
-        {section === "budget" && <Budget />}
-        {section === "decks" && <Decks />}
-        {section === "plan" && <PlanView />}
-      </main>
       <nav className="tabbar">
         {SECTIONS.map((s) => (
           <button
             key={s.id}
             className={s.id === section ? "active" : ""}
+            aria-current={s.id === section ? "page" : undefined}
             onClick={() => setSection(s.id)}
           >
             {s.label}
           </button>
         ))}
       </nav>
+      {health !== "Database pronto" && <p className="status-banner">{health}</p>}
+      <main className="content">
+        {section === "collection" && <Collection />}
+        {section === "decks" && <Decks />}
+        {section === "orders" && <Trades />}
+        {section === "budget" && <Budget />}
+        {section === "plan" && <PlanView />}
+      </main>
     </div>
   );
 }

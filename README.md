@@ -15,7 +15,7 @@ npm install
 npm run db:migrate:local
 npm run dev          # build + wrangler dev su http://localhost:8787
 npm test             # test della logica (anche SQL, su SQLite in memoria)
-npm run prices:local # aggiorna i prezzi del database locale da Scryfall
+npm run prices:local # aggiorna i prezzi del database locale (trend Scryfall + minimo Cardmarket)
 npm run test:live    # test contro l'API reale di Scryfall
 ```
 

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { formatEur } from "../shared/money";
 import { shoppingList, type Purchase } from "../shared/planner";
 import { apiPut } from "./api";
-import { ENVELOPE_LABEL } from "./labels";
+import { ENVELOPE_LABEL, priceLabel } from "./labels";
 import { usePlan } from "./usePlan";
 
 const pct = (x: number) => `${Math.floor(x * 100)}%`;
@@ -18,6 +18,7 @@ export function PlanView() {
 
   const byDeck = new Map<string, Purchase[]>();
   for (const p of plan.purchases) byDeck.set(`${p.envelope}|${p.deckName}`, [...(byDeck.get(`${p.envelope}|${p.deckName}`) ?? []), p]);
+  const basis = input.priceBasis ?? "low";
   const total = plan.purchases.reduce((s, p) => s + p.total, 0);
   const unpricedGaps = plan.gaps.filter((g) => g.missing > 0 && g.unitPrice === null);
   const noPreferred = plan.gaps.filter((g) => g.missing > 0 && g.noPreferredPrinting);
@@ -70,6 +71,27 @@ export function PlanView() {
         </div>
       )}
 
+      <div className="segmented two" role="group" aria-label="Prezzi usati dal piano">
+        {(["low", "trend"] as const).map((b) => (
+          <button
+            key={b}
+            className={basis === b ? "active" : ""}
+            onClick={async () => {
+              await apiPut("/api/plan/settings", { priceBasis: b });
+              await reload();
+            }}
+          >
+            {b === "low" ? "Prezzo minimo" : "Prezzo trend"}
+          </button>
+        ))}
+      </div>
+      {basis === "low" && (
+        <p className="hint">
+          Il minimo di Cardmarket include qualsiasi condizione e lingua, e non conta la spedizione: è il prezzo da cui partire a cercare, non
+          quello che pagherai di sicuro.
+        </p>
+      )}
+
       <h3 className="section-title">Da comprare questo mese</h3>
       {plan.purchases.length === 0 ? (
         <p className="hint">Niente da comprare: o i mazzi sono completi, o il saldo non basta per la prossima carta.</p>
@@ -90,7 +112,7 @@ export function PlanView() {
                     {p.name}
                     <span className="meta">
                       {p.printing.setCode.toUpperCase()} #{p.printing.collectorNumber}
-                      {p.printing.preferred ? " · old frame/full art" : ""} · {formatEur(p.unitPrice)} cad.
+                      {p.printing.preferred ? " · old frame/full art" : ""} · {priceLabel(p.printing, basis)}
                     </span>
                     <span className="meta">{p.reason}</span>
                   </span>
@@ -102,7 +124,7 @@ export function PlanView() {
           <button className="secondary" onClick={() => void copy()}>
             {copied ? "Copiata" : "Copia lista (per i Wants di Cardmarket)"}
           </button>
-          <p className="hint">Prezzi trend Cardmarket di Scryfall: indicativi, il prezzo reale lo vedi quando compri.</p>
+          <p className="hint">Il prezzo reale lo registri quando crei l'ordine: il budget usa quello, non questi.</p>
         </>
       )}
 

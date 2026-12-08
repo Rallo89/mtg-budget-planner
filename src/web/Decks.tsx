@@ -5,6 +5,7 @@ import { formatEur } from "../shared/money";
 import type { CardGap, Plan, PlanInput } from "../shared/planner";
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from "./api";
 import { resolveDeckText } from "./deckSync";
+import { priceLabel } from "./labels";
 import { Sheet } from "./Sheet";
 import { usePlan } from "./usePlan";
 
@@ -318,7 +319,7 @@ function DeckDetail({
                         <span className="meta">
                           ne hai {have} · manca{lack > 1 ? "no" : ""} {lack} ·{" "}
                           {g.printing
-                            ? `${g.printing.setCode.toUpperCase()} #${g.printing.collectorNumber}${g.printing.preferred ? " old frame/full art" : ""} ${formatEur(g.unitPrice ?? 0)}`
+                            ? `${g.printing.setCode.toUpperCase()} #${g.printing.collectorNumber}${g.printing.preferred ? " old frame/full art" : ""} · ${priceLabel(g.printing, input.priceBasis)}`
                             : "prezzo n.d."}
                           {g.noPreferredPrinting && " (nessuna old frame/full art in vendita)"}
                           <button className="link small" onClick={() => void toggleRule(g)}>

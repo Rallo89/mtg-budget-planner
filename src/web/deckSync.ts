@@ -2,6 +2,7 @@
 
 import { lookupName, normalizeName, parseDeckList } from "../shared/decklist";
 import { toCardRow, toPriceRow, type CardRow, type ScryfallCard } from "../shared/scryfall";
+import { indexGuide, type GuideEntry, type LowPrice } from "../shared/cardmarket";
 import { apiGet, apiPost } from "./api";
 import { sf } from "./CardPicker";
 
@@ -73,4 +74,39 @@ async function doSync(onProgress: (done: number, total: number, name: string) =>
   }
   onProgress(cards.length, cards.length, "");
   return cards.length;
+}
+
+/** Minimi Cardmarket per le stampe dei mazzi che non li hanno ancora (listino via Worker, letto qui). */
+let lowRunning: Promise<number> | null = null;
+let guideCache: { at: number; guide: Promise<Map<number, LowPrice>> } | null = null;
+
+function priceGuide() {
+  if (!guideCache || Date.now() - guideCache.at > 3600_000) {
+    const guide = fetch("/api/cardmarket/price-guide").then(async (res) => {
+      if (!res.ok) throw new Error(`listino Cardmarket non disponibile (${res.status})`);
+      return indexGuide((await res.json()) as { priceGuides: GuideEntry[] });
+    });
+    guide.catch(() => (guideCache = null));
+    guideCache = { at: Date.now(), guide };
+  }
+  return guideCache.guide;
+}
+
+export function syncLowPrices(onProgress: (msg: string | null) => void): Promise<number> {
+  lowRunning ??= doSyncLow(onProgress).finally(() => (lowRunning = null));
+  return lowRunning;
+}
+
+async function doSyncLow(onProgress: (msg: string | null) => void): Promise<number> {
+  const { cards } = await apiGet<{ cards: Array<{ scryfallId: string; cardmarketId: number }> }>("/api/prices/low-needed");
+  if (cards.length === 0) return 0;
+  onProgress("Scarico i prezzi minimi da Cardmarket…");
+  const guide = await priceGuide();
+  const rows = cards.map((c) => ({ scryfallId: c.scryfallId, ...(guide.get(c.cardmarketId) ?? { eurLow: null, eurFoilLow: null }) }));
+  for (let i = 0; i < rows.length; i += 300) {
+    onProgress(`Salvo i prezzi minimi: ${Math.min(i + 300, rows.length)}/${rows.length}`);
+    await apiPost("/api/prices/low", { rows: rows.slice(i, i + 300) });
+  }
+  onProgress(null);
+  return rows.length;
 }

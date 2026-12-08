@@ -11,6 +11,10 @@ const NEEDED = `SELECT DISTINCT dc.oracle_id FROM deck_cards dc JOIN decks d ON 
 
 export async function planData(db: D1Database, ts: string): Promise<PlanInput> {
   const budget = await budgetView(db, new Date(ts).toISOString().slice(0, 7), ts);
+  const basisRow = await db.prepare("SELECT value FROM settings WHERE key = 'price_basis'").first<{ value: string }>();
+  const priceBasis: PriceBasis = basisRow && JSON.parse(basisRow.value) === "trend" ? "trend" : "low";
+  // Con il minimo: se la stampa non ce l'ha ancora, si ripiega sul trend.
+  const priceExpr = priceBasis === "low" ? "COALESCE(lp.eur_low, lp.eur)" : "lp.eur";
   const [decks, deckCards, meta, prints, coll, incoming, borrowed, rules, overrides, allow] = await db.batch<
     Record<string, unknown>
   >([
@@ -29,17 +33,18 @@ export async function planData(db: D1Database, ts: string): Promise<PlanInput> {
     // Stampa non foil più economica, in assoluto e tra le preferite (old frame / full art).
     db.prepare(
       `WITH p AS (
-         SELECT c.oracle_id, c.scryfall_id, c.set_code, c.collector_number, lp.eur AS price,
+         SELECT c.oracle_id, c.scryfall_id, c.set_code, c.collector_number, ${priceExpr} AS price,
+           lp.eur AS trend, lp.eur_low AS low,
            (c.frame IN ('1993','1997') OR c.full_art = 1) AS preferred
          FROM cards c JOIN latest_prices lp ON lp.scryfall_id = c.scryfall_id
-         WHERE c.oracle_id IN (${NEEDED}) AND lp.eur IS NOT NULL AND c.finishes LIKE '%"nonfoil"%'
+         WHERE c.oracle_id IN (${NEEDED}) AND ${priceExpr} IS NOT NULL AND c.finishes LIKE '%"nonfoil"%'
        ), r AS (
          SELECT p.*,
            ROW_NUMBER() OVER (PARTITION BY oracle_id ORDER BY price, scryfall_id) AS r_any,
            ROW_NUMBER() OVER (PARTITION BY oracle_id, preferred ORDER BY price, scryfall_id) AS r_pref
          FROM p)
        SELECT oracle_id AS oracleId, scryfall_id AS scryfallId, set_code AS setCode,
-         collector_number AS collectorNumber, price, preferred, r_any AS rAny, r_pref AS rPref
+         collector_number AS collectorNumber, price, trend, low, preferred, r_any AS rAny, r_pref AS rPref
        FROM r WHERE r_any = 1 OR (preferred = 1 AND r_pref = 1)`,
     ),
     db.prepare(
@@ -86,7 +91,7 @@ export async function planData(db: D1Database, ts: string): Promise<PlanInput> {
       cheapestAny: null,
       cheapestPreferred: null,
     };
-  for (const p of rows<{ oracleId: string; scryfallId: string; setCode: string; collectorNumber: string; price: number; preferred: number; rAny: number; rPref: number }>(prints)) {
+  for (const p of rows<{ oracleId: string; scryfallId: string; setCode: string; collectorNumber: string; price: number; trend: number | null; low: number | null; preferred: number; rAny: number; rPref: number }>(prints)) {
     const info = cards[p.oracleId];
     if (!info) continue;
     const printing: Printing = {
@@ -94,6 +99,8 @@ export async function planData(db: D1Database, ts: string): Promise<PlanInput> {
       setCode: p.setCode,
       collectorNumber: p.collectorNumber,
       price: p.price,
+      trend: p.trend,
+      low: p.low,
       preferred: p.preferred === 1,
     };
     if (p.rAny === 1) info.cheapestAny = printing;
@@ -119,6 +126,7 @@ export async function planData(db: D1Database, ts: string): Promise<PlanInput> {
     balances: budget.balances,
     monthly: splitAmount(budget.settings.defaultMonthly, budget.settings.split),
     allowLong: allowRow ? JSON.parse(allowRow.value) === true : false,
+    priceBasis,
   };
 }
 
@@ -146,4 +154,36 @@ export async function setAllowLong(db: D1Database, allow: boolean) {
     .prepare("INSERT INTO settings (key, value) VALUES ('plan_allow_long', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value")
     .bind(JSON.stringify(allow === true))
     .run();
+}
+
+export type PriceBasis = "low" | "trend";
+
+export async function setPriceBasis(db: D1Database, basis: string) {
+  if (basis !== "low" && basis !== "trend") throw new StockError("Base prezzi non valida", 400);
+  await db
+    .prepare("INSERT INTO settings (key, value) VALUES ('price_basis', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value")
+    .bind(JSON.stringify(basis))
+    .run();
+}
+
+/** Stampe dei mazzi il cui prezzo più recente non è ancora stato confrontato col listino Cardmarket. */
+export async function lowNeeded(db: D1Database) {
+  const res = await db
+    .prepare(
+      `SELECT c.scryfall_id AS scryfallId, c.cardmarket_id AS cardmarketId
+       FROM cards c JOIN latest_prices lp ON lp.scryfall_id = c.scryfall_id
+       WHERE c.cardmarket_id IS NOT NULL AND lp.low_checked = 0 AND c.oracle_id IN (${NEEDED})`,
+    )
+    .all<{ scryfallId: string; cardmarketId: number }>();
+  return res.results;
+}
+
+/** Salva i minimi sulla riga di prezzo più recente di ogni stampa. */
+export async function saveLowPrices(db: D1Database, rows: Array<{ scryfallId: string; eurLow: number | null; eurFoilLow: number | null }>) {
+  if (rows.length > 300) throw new StockError("Al massimo 300 righe per richiesta", 400);
+  const st = db.prepare(
+    `UPDATE card_prices SET eur_low = ?, eur_foil_low = ?, low_checked = 1
+     WHERE scryfall_id = ? AND day = (SELECT MAX(day) FROM card_prices WHERE scryfall_id = ?)`,
+  );
+  if (rows.length) await db.batch(rows.map((r) => st.bind(r.eurLow, r.eurFoilLow, r.scryfallId, r.scryfallId)));
 }
