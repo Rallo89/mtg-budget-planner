@@ -124,7 +124,14 @@ app.post("/budget/transfer", async (c) => {
 // --- Ordini ---
 
 app.get("/orders", async (c) => c.json({ orders: await listOrders(c.env.DB, c.req.query("open") === "1") }));
-app.post("/orders", async (c) => c.json({ id: await createOrder(c.env.DB, await c.req.json<OrderInput>(), now()) }));
+app.post("/orders", async (c) => {
+  // receiveNow: acquisto già arrivato (es. in negozio): ordine creato e ricevuto subito.
+  const { receiveNow, ...order } = await c.req.json<OrderInput & { receiveNow?: boolean }>();
+  const ts = now();
+  const id = await createOrder(c.env.DB, order, ts);
+  if (receiveNow) await receiveOrder(c.env.DB, id, null, ts);
+  return c.json({ id });
+});
 app.get("/orders/:id", async (c) => c.json(await getOrder(c.env.DB, Number(c.req.param("id")))));
 app.patch("/orders/:id", async (c) => {
   await updateOrder(c.env.DB, Number(c.req.param("id")), await c.req.json<OrderPatch>(), now());
