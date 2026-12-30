@@ -5,6 +5,7 @@ import { formatEur } from "../shared/money";
 import { ScryfallClient } from "../shared/scryfall";
 import { AddCard } from "./AddCard";
 import { apiGet, apiPost } from "./api";
+import { Sheet } from "./Sheet";
 import { CardSheet } from "./CardSheet";
 import { ExportPanel } from "./ExportPanel";
 
@@ -29,6 +30,7 @@ export function Collection() {
   const [panel, setPanel] = useState<Panel>(null);
   const [adding, setAdding] = useState(false);
   const [selected, setSelected] = useState<CollectionEntry | null>(null);
+  const [arriving, setArriving] = useState<CollectionEntry | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const notify = (m: string) => {
@@ -101,10 +103,10 @@ export function Collection() {
         {entries.length === 0 && view === "incoming" && <p className="hint">Nessuna carta in arrivo.</p>}
         {entries.map((e) => {
           const incoming = e.status === "incoming";
-          const open = () => !incoming && setSelected(e);
+          const open = () => (incoming ? setArriving(e) : setSelected(e));
           return (
-            <li key={e.id} onClick={open} role={incoming ? undefined : "button"} tabIndex={incoming ? undefined : 0}
-              className={incoming ? "static incoming" : undefined}
+            <li key={e.id} onClick={open} role="button" tabIndex={0}
+              className={incoming ? "incoming" : undefined}
               onKeyDown={(k) => k.key === "Enter" && open()}>
               <div className="card-main">
                 <strong>{e.name}</strong>
@@ -125,7 +127,13 @@ export function Collection() {
               </div>
               <div className="card-side">
                 <span className="qty">×{e.quantity}</span>
-                <span className="meta">{e.price == null ? "n.d." : formatEur(e.price)}</span>
+                {incoming ? (
+                  <button className="small" onClick={(ev) => { ev.stopPropagation(); setArriving(e); }}>
+                    Arrivata
+                  </button>
+                ) : (
+                  <span className="meta">{e.price == null ? "n.d." : formatEur(e.price)}</span>
+                )}
               </div>
             </li>
           );
@@ -133,6 +141,7 @@ export function Collection() {
       </ul>
 
       {adding && <AddCard onClose={() => setAdding(false)} onAdded={notify} />}
+      {arriving && <ArrivalSheet entry={arriving} onClose={() => setArriving(null)} onDone={notify} />}
       {selected && <CardSheet entry={selected} onClose={() => setSelected(null)} onChanged={notify} />}
       {toast && <div className="toast">{toast}</div>}
     </div>
@@ -217,5 +226,66 @@ function ImportPanel({ onDone, canBaseline }: { onDone: () => Promise<void>; can
         </div>
       )}
     </section>
+  );
+}
+
+interface OrderDetail {
+  id: number;
+  source: string;
+  items: Array<{ id: number; name: string; quantity: number; received: number }>;
+}
+
+/** Segna come arrivate (in tutto o in parte) le copie in arrivo di una carta, o l'intero ordine. */
+function ArrivalSheet({ entry, onClose, onDone }: { entry: CollectionEntry; onClose: () => void; onDone: (m: string) => void }) {
+  const itemId = -entry.id;
+  const [qty, setQty] = useState(entry.quantity);
+  const [order, setOrder] = useState<OrderDetail | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => void apiGet<OrderDetail>(`/api/orders/${entry.orderId}`).then(setOrder, () => {}), [entry.orderId]);
+  const orderLeft = order?.items.reduce((s, i) => s + i.quantity - i.received, 0) ?? 0;
+
+  async function receive(items: Array<{ itemId: number; quantity: number }> | null, msg: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      await apiPost(`/api/orders/${entry.orderId}/receive`, { items });
+      onDone(msg);
+      onClose();
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Sheet title={entry.name} onClose={onClose}>
+      <div className="stack">
+        <p className="meta">
+          {entry.setCode.toUpperCase()} #{entry.collectorNumber} · {entry.orderSource} del{" "}
+          {entry.orderedAt && new Date(`${entry.orderedAt}T12:00`).toLocaleDateString("it-IT")} · in arrivo ×{entry.quantity}
+        </p>
+        {entry.quantity > 1 && (
+          <label className="field">
+            <span>Quante ne sono arrivate</span>
+            <input type="number" inputMode="numeric" min={1} max={entry.quantity} value={qty}
+              onChange={(e) => setQty(Math.min(entry.quantity, Math.max(1, Math.floor(Number(e.target.value) || 1))))} />
+          </label>
+        )}
+        <button disabled={busy} onClick={() => void receive([{ itemId, quantity: qty }], `${qty} × ${entry.name} in collezione`)}>
+          {qty === 1 ? "Arrivata: sposta in collezione" : `Arrivate ${qty}: sposta in collezione`}
+        </button>
+        {order && orderLeft > entry.quantity && (
+          <button className="secondary" disabled={busy}
+            onClick={() => void receive(null, `Ordine ${order.source}: ${orderLeft} carte in collezione`)}>
+            È arrivato tutto l'ordine ({orderLeft} carte)
+          </button>
+        )}
+        {entry.referencePrice != null && entry.paidPrice == null && (
+          <p className="hint">Ordine importato da Manabox: il prezzo pagato non è noto, la copia entra con il prezzo di riferimento.</p>
+        )}
+        {error && <p className="error">{error}</p>}
+      </div>
+    </Sheet>
   );
 }
