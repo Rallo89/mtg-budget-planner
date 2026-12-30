@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import type { CopyInput, ImportChunk, ImportKind } from "../shared/api";
 import type { CardRow, PriceRow } from "../shared/scryfall";
-import { collectionSummary, listCollection, type CollectionSort } from "./collection";
+import { collectionSummary, listCollection, type CollectionSort, type CollectionView } from "./collection";
 import { confirmDelta, deltaPreview, fullExport } from "./exports";
 import { applyChunk, startImport } from "./imports";
 import { addCopyStatements, cardStatement, priceStatement, removeCopies, StockError } from "./stock";
@@ -58,6 +58,7 @@ app.get("/collection", async (c) => {
   const entries = await listCollection(c.env.DB, {
     q: c.req.query("q") || undefined,
     sort: (c.req.query("sort") as CollectionSort) || "value",
+    view: (c.req.query("view") as CollectionView) || "owned",
     limit: Number(c.req.query("limit") ?? 50),
     offset: Number(c.req.query("offset") ?? 0),
   });

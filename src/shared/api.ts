@@ -45,7 +45,7 @@ export interface CollectionEntry {
   finish: Finish;
   condition: string;
   language: string;
-  status: string;
+  status: string; // available, reserved, lent_out, incoming (ordinata, non ancora arrivata)
   quantity: number;
   paidPrice: number | null; // media dei prezzi pagati noti
   referencePrice: number | null;
@@ -54,6 +54,9 @@ export interface CollectionEntry {
   misprint: number;
   price: number | null; // prezzo unitario attuale per la finitura
   imageUri: string | null;
+  orderId: number | null; // solo per le copie in arrivo
+  orderSource: string | null;
+  orderedAt: string | null;
 }
 
 /** Dimensione dei blocchi di import: allineata al limite di /cards/collection. */

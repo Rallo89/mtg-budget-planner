@@ -131,3 +131,5 @@ button.small { padding: 6px 10px; min-height: 34px; font-size: 0.8rem; }
 .segmented.two { grid-template-columns: 1fr 1fr; }
 .form-grid > * { min-width: 0; }
 .form-grid input, .form-grid select { width: 100%; min-width: 0; }
+.badge.info { border-color: var(--accent); color: var(--accent); }
+.cards li.incoming { border-style: dashed; }

@@ -17,12 +17,15 @@ const KIND_LABEL: Record<ImportKind, string> = {
 const FINISH_BADGE = { nonfoil: "", foil: "Foil", etched: "Etched" } as const;
 
 type Panel = "import" | "export" | null;
+type View = "owned" | "incoming" | "all";
+const VIEW_LABEL: Record<View, string> = { owned: "In collezione", incoming: "In arrivo", all: "Tutte" };
 
 export function Collection() {
   const [summary, setSummary] = useState<CollectionSummary | null>(null);
   const [entries, setEntries] = useState<CollectionEntry[]>([]);
   const [q, setQ] = useState("");
   const [sort, setSort] = useState("value");
+  const [view, setView] = useState<View>("owned");
   const [panel, setPanel] = useState<Panel>(null);
   const [adding, setAdding] = useState(false);
   const [selected, setSelected] = useState<CollectionEntry | null>(null);
@@ -35,7 +38,7 @@ export function Collection() {
   };
 
   const reload = useCallback(async () => {
-    const params = new URLSearchParams({ sort, limit: "100" });
+    const params = new URLSearchParams({ sort, view, limit: "100" });
     if (q) params.set("q", q);
     const [s, l] = await Promise.all([
       apiGet<CollectionSummary>("/api/collection/summary"),
@@ -44,7 +47,7 @@ export function Collection() {
     setSummary(s);
     setEntries(l.entries);
     if (s.entries === 0) setPanel("import");
-  }, [q, sort]);
+  }, [q, sort, view]);
 
   useEffect(() => {
     const t = setTimeout(() => void reload(), 250);
@@ -59,6 +62,7 @@ export function Collection() {
           <Stat label="Copie" value={summary.copies.toLocaleString("it-IT")} />
           <Stat label={`In arrivo (${summary.incomingCopies})`} value={formatEur(summary.incomingCost)} />
           <p className="hint">
+            {view !== "owned" && "Le carte in arrivo si segnano come arrivate da Movimenti. "}
             Prezzi trend Cardmarket al {summary.lastPriceDay ?? "—"}
             {summary.unpriced > 0 && ` · ${summary.unpriced} copie senza prezzo`}
           </p>
@@ -77,6 +81,13 @@ export function Collection() {
       {panel === "import" && <ImportPanel onDone={reload} canBaseline={summary?.entries === 0} />}
       {panel === "export" && <ExportPanel />}
 
+      <div className="segmented" role="group" aria-label="Quali carte mostrare">
+        {(Object.keys(VIEW_LABEL) as View[]).map((v) => (
+          <button key={v} className={view === v ? "active" : ""} onClick={() => setView(v)}>
+            {v === "incoming" && summary ? `${VIEW_LABEL[v]} (${summary.incomingCopies})` : VIEW_LABEL[v]}
+          </button>
+        ))}
+      </div>
       <div className="toolbar">
         <input type="search" placeholder="Cerca per nome…" value={q} onChange={(e) => setQ(e.target.value)} />
         <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Ordina">
@@ -87,25 +98,38 @@ export function Collection() {
       </div>
 
       <ul className="cards">
-        {entries.map((e) => (
-          <li key={e.id} onClick={() => setSelected(e)} role="button" tabIndex={0}
-            onKeyDown={(k) => k.key === "Enter" && setSelected(e)}>
-            <div className="card-main">
-              <strong>{e.name}</strong>
-              <span className="meta">
-                {e.setCode.toUpperCase()} #{e.collectorNumber}
-                {FINISH_BADGE[e.finish] && <span className="badge">{FINISH_BADGE[e.finish]}</span>}
-                {e.language !== "en" && <span className="badge">{e.language.toUpperCase()}</span>}
-                {e.status === "reserved" && <span className="badge warn">Venduta</span>}
-                {e.status === "lent_out" && <span className="badge warn">Prestata</span>}
-              </span>
-            </div>
-            <div className="card-side">
-              <span className="qty">×{e.quantity}</span>
-              <span className="meta">{e.price == null ? "n.d." : formatEur(e.price)}</span>
-            </div>
-          </li>
-        ))}
+        {entries.length === 0 && view === "incoming" && <p className="hint">Nessuna carta in arrivo.</p>}
+        {entries.map((e) => {
+          const incoming = e.status === "incoming";
+          const open = () => !incoming && setSelected(e);
+          return (
+            <li key={e.id} onClick={open} role={incoming ? undefined : "button"} tabIndex={incoming ? undefined : 0}
+              className={incoming ? "static incoming" : undefined}
+              onKeyDown={(k) => k.key === "Enter" && open()}>
+              <div className="card-main">
+                <strong>{e.name}</strong>
+                <span className="meta">
+                  {e.setCode.toUpperCase()} #{e.collectorNumber}
+                  {FINISH_BADGE[e.finish] && <span className="badge">{FINISH_BADGE[e.finish]}</span>}
+                  {e.language !== "en" && <span className="badge">{e.language.toUpperCase()}</span>}
+                  {e.status === "reserved" && <span className="badge warn">Venduta</span>}
+                  {e.status === "lent_out" && <span className="badge warn">Prestata</span>}
+                  {incoming && <span className="badge info">In arrivo</span>}
+                </span>
+                {incoming && (
+                  <span className="meta">
+                    {e.orderSource} · {e.orderedAt && new Date(`${e.orderedAt}T12:00`).toLocaleDateString("it-IT")}
+                    {e.paidPrice != null && ` · pagata ${formatEur(e.paidPrice)}`}
+                  </span>
+                )}
+              </div>
+              <div className="card-side">
+                <span className="qty">×{e.quantity}</span>
+                <span className="meta">{e.price == null ? "n.d." : formatEur(e.price)}</span>
+              </div>
+            </li>
+          );
+        })}
       </ul>
 
       {adding && <AddCard onClose={() => setAdding(false)} onAdded={notify} />}

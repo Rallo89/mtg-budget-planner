@@ -3,7 +3,8 @@
 import type { CollectionEntry, CollectionSummary } from "../shared/api";
 
 // Prezzo unitario per la finitura posseduta (foil/etched -> eur_foil, con ripiego su eur).
-const UNIT_PRICE = `CASE WHEN ci.finish = 'nonfoil' THEN lp.eur ELSE COALESCE(lp.eur_foil, lp.eur) END`;
+const priceFor = (alias: string) => `CASE WHEN ${alias}.finish = 'nonfoil' THEN lp.eur ELSE COALESCE(lp.eur_foil, lp.eur) END`;
+const UNIT_PRICE = priceFor("ci");
 
 export async function collectionSummary(db: D1Database): Promise<CollectionSummary> {
   const [coll, incoming, day] = await db.batch<Record<string, number | string | null>>([
@@ -36,32 +37,50 @@ export async function collectionSummary(db: D1Database): Promise<CollectionSumma
 }
 
 export type CollectionSort = "value" | "name" | "recent";
+export type CollectionView = "owned" | "incoming" | "all";
+
+// Copie in collezione (le riservate sono vendute in attesa di spedizione, restano visibili).
+const OWNED = `SELECT ci.id, ci.scryfall_id AS scryfallId, c.name, c.set_code AS setCode, c.set_name AS setName,
+    c.collector_number AS collectorNumber, ci.finish, ci.condition, ci.language, ci.status, ci.quantity,
+    CASE WHEN ci.paid_qty > 0 THEN ci.paid_total / ci.paid_qty END AS paidPrice,
+    ci.reference_price AS referencePrice, ci.signed, ci.altered, ci.misprint,
+    ${UNIT_PRICE} AS price, c.image_uri AS imageUri,
+    NULL AS orderId, NULL AS orderSource, NULL AS orderedAt, ci.acquired_at AS sortDate
+  FROM collection_items ci
+  JOIN cards c ON c.scryfall_id = ci.scryfall_id
+  LEFT JOIN latest_prices lp ON lp.scryfall_id = ci.scryfall_id`;
+
+// Copie ordinate e non ancora arrivate. L'id è negativo per non confondersi con le righe di collezione.
+const INCOMING = `SELECT -oi.id AS id, oi.scryfall_id AS scryfallId, c.name, c.set_code AS setCode, c.set_name AS setName,
+    c.collector_number AS collectorNumber, oi.finish, oi.condition, oi.language, 'incoming' AS status,
+    oi.quantity - oi.received_qty AS quantity,
+    CASE WHEN oi.price_is_estimate = 0 THEN oi.unit_price END AS paidPrice,
+    CASE WHEN oi.price_is_estimate = 1 THEN oi.unit_price END AS referencePrice, 0 AS signed, 0 AS altered, 0 AS misprint,
+    ${priceFor("oi")} AS price, c.image_uri AS imageUri,
+    o.id AS orderId, o.source AS orderSource, o.ordered_at AS orderedAt, o.ordered_at AS sortDate
+  FROM order_items oi
+  JOIN orders o ON o.id = oi.order_id
+  JOIN cards c ON c.scryfall_id = oi.scryfall_id
+  LEFT JOIN latest_prices lp ON lp.scryfall_id = oi.scryfall_id
+  WHERE o.status IN ('ordered','shipped','problem') AND oi.quantity > oi.received_qty`;
 
 export async function listCollection(
   db: D1Database,
-  opts: { q?: string; sort?: CollectionSort; limit?: number; offset?: number },
+  opts: { q?: string; sort?: CollectionSort; view?: CollectionView; limit?: number; offset?: number },
 ): Promise<CollectionEntry[]> {
+  const source = opts.view === "incoming" ? INCOMING : opts.view === "all" ? `${OWNED} UNION ALL ${INCOMING}` : OWNED;
   const order =
     opts.sort === "name"
-      ? "c.name ASC"
+      ? "name ASC"
       : opts.sort === "recent"
-        ? "ci.acquired_at DESC, ci.id DESC"
-        : `${UNIT_PRICE} * ci.quantity DESC NULLS LAST, c.name ASC`;
-  const where = opts.q ? "WHERE c.name LIKE ?1" : "";
-  const stmt = db
-    .prepare(
-      `SELECT ci.id, ci.scryfall_id AS scryfallId, c.name, c.set_code AS setCode, c.set_name AS setName,
-         c.collector_number AS collectorNumber, ci.finish, ci.condition, ci.language, ci.status, ci.quantity,
-         CASE WHEN ci.paid_qty > 0 THEN ci.paid_total / ci.paid_qty END AS paidPrice,
-         ci.reference_price AS referencePrice, ci.signed, ci.altered, ci.misprint,
-         ${UNIT_PRICE} AS price, c.image_uri AS imageUri
-       FROM collection_items ci
-       JOIN cards c ON c.scryfall_id = ci.scryfall_id
-       LEFT JOIN latest_prices lp ON lp.scryfall_id = ci.scryfall_id
-       ${where}
-       ORDER BY ${order}
-       LIMIT ${Math.min(opts.limit ?? 50, 200)} OFFSET ${Math.max(opts.offset ?? 0, 0)}`,
-    );
+        ? "sortDate DESC, id DESC"
+        : "price * quantity DESC NULLS LAST, name ASC";
+  const where = opts.q ? "WHERE name LIKE ?1" : "";
+  const stmt = db.prepare(
+    `SELECT * FROM (${source}) ${where}
+     ORDER BY ${order}
+     LIMIT ${Math.min(opts.limit ?? 50, 200)} OFFSET ${Math.max(opts.offset ?? 0, 0)}`,
+  );
   const res = await (opts.q ? stmt.bind(`%${opts.q}%`) : stmt).all<CollectionEntry>();
   return res.results;
 }
